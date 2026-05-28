@@ -16,10 +16,10 @@ transform = transforms.Compose([
 ])
 
 # dataset e dataloader
-train_dataset = ArtworkDataset('data/splits/train.csv', 
-                                'data/processed/', transform)
-val_dataset   = ArtworkDataset('data/splits/val.csv',   
-                                'data/processed/', transform)
+train_dataset = ArtworkDataset('data/artworks.csv', 
+                                'data/images/', transform)
+val_dataset   = ArtworkDataset('data/artworks.csv',   
+                                'data/images/', transform)
 
 train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
 val_loader   = DataLoader(val_dataset,   batch_size=32, shuffle=False)

@@ -16,7 +16,7 @@ class ArtworkDataset(Dataset):
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
         
-        img_path = os.path.join(self.img_dir, row['filename'])
+        img_path = os.path.join(self.img_dir, "{}.jpg".format(row['img']))
         image = Image.open(img_path).convert('RGB')
         if self.transform:
             image = self.transform(image)

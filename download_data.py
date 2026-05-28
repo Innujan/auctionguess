@@ -1,12 +1,13 @@
 import argparse
 import json
+import os
 import time
 from pathlib import Path
-
+import csv
 import requests as pyrequests
 from tqdm import tqdm
 
-TOTAL_COUNT = 100
+TOTAL_COUNT = 108
 API_PATH   = "/api/auction-game/getItems"
 GAME_URL   = "https://neal.fun/auction-game/"
 IMAGE_BASE = "https://auction-game.neal.fun/{img_id}.jpg"
@@ -55,7 +56,6 @@ def dismiss_consent(page):
             btn = page.locator(sel).first
             if btn.is_visible(timeout=2_000):
                 btn.click()
-                print("  Dismissed consent popup.")
                 time.sleep(1)
                 return
         except Exception:
@@ -71,6 +71,7 @@ def run():
     seen_ids = set()
 
     intercepted: list[list[dict]] = []
+    return_items = []
     pbar = tqdm(total=TOTAL_COUNT, initial=load_seen(Path("data/metadata.jsonl")), unit="item")
 
     with sync_playwright() as p:
@@ -93,7 +94,6 @@ def run():
             return {c["name"]: c["value"] for c in context.cookies()}
 
         def load_game():
-            print("Opening game page…")
             page.goto(GAME_URL, wait_until="domcontentloaded", timeout=30_000)
             time.sleep(3)
             dismiss_consent(page)
@@ -103,6 +103,7 @@ def run():
             new = 0
             while intercepted:
                 for item in intercepted.pop(0):
+                    return_items.append(item)
                     img_id = item["img"]
                     if not img_id or img_id in seen_ids:
                         continue
@@ -115,7 +116,6 @@ def run():
             return new
 
         load_game()
-        print("Collecting items…\n")
 
         try:
             while len(seen_ids) < 36:
@@ -131,8 +131,7 @@ def run():
             browser.close()
 
     total = len(seen_ids)
-    print(f"\nDone. {total} unique items collected.")
-    print(f"  Images   : {images_dir}  ({len(list(images_dir.glob('*.jpg')))} files)")
+    return return_items
 
 
 def main():
@@ -143,12 +142,36 @@ def main():
     p.add_argument("--no-images", action="store_true")
     args = p.parse_args()
     fcount = 0
-    with open("data/metadata.jsonl", "r") as f:
-        fcount = sum(1 for line in f)
+    items = []
+    
+    metadata_path = Path("data/metadata.jsonl")
+    csv_path = Path("data/artworks.csv")
+    img_path = Path("data/images")
+
+    if not os.path.exists(Path("data")):
+        os.makedirs(img_path)
+    
+    metadata_path.touch(exist_ok=True)
+    csv_path.touch(exist_ok=True)
+
+    with open(metadata_path, 'r') as f:
+        for line in f:
+            fcount+=1
+            items.append(json.loads(line.strip()))
+    
     while fcount < TOTAL_COUNT:
-        run()
-        with open(Path(args.out)/"metadata.jsonl", "r") as f:
+        items.extend(run())
+        with open(metadata_path, 'r') as f:
             fcount = sum(1 for line in f)
+    
+    keys = items[0].keys()
+
+    csv_path.touch(exist_ok=True)
+
+    with open(csv_path, 'w+', newline='', encoding='utf-8') as out:
+        w = csv.DictWriter(out, keys)
+        w.writeheader()
+        w.writerows(items)
 
 
 if __name__ == "__main__":
